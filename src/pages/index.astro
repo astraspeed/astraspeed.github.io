@@ -1,0 +1,45 @@
+---
+import Base from '../layouts/Base.astro'
+import {lessons} from '../data'
+---
+<Base>
+<section class="hero grid items-center gap-10 lg:grid-cols-2">
+<div><p class="eyebrow">✦ &nbsp; Visual problem solving</p>
+<h1>Complex problems.<br/><span>Simple explanations.</span></h1>
+<p>Watch an idea take shape, change the inputs, then trace the Python solution one step at a time.</p>
+<div class="flex gap-5 flex-wrap items-center mt-8"><a class="primary" href="#problems">Explore problems ↓</a><a href="https://youtube.com/@AstraSpeed">YouTube ↗</a></div></div>
+<div class="demo">
+<div class="flex justify-between items-center"><b>Merge intervals</b><small>LIVE DEMO</small></div>
+<svg viewBox="0 0 460 218" aria-label="Two input intervals and their merged result" role="img">
+{Array.from({length:11},(_,i)=><g><path d={'M'+(30+i*40)+' 24v154'} stroke="#30406b"/><text x={30+i*40} y="206" fill="#acbbdf" text-anchor="middle" font-size="14">{i}</text></g>)}
+<g stroke-width="15" stroke-linecap="round"><path d="M70 49H230" stroke="#23e9ef"/><path id="second" stroke="#ae9aff"/><path id="result" stroke="#ffdc42"/></g>
+<path d="M30 125H430" stroke="#435283" stroke-dasharray="4 6"/>
+</svg>
+<label for="slider">Move the second start</label><input id="slider" type="range" min="0" max="8" value="3"/>
+<output id="answer" for="slider"></output>
+</div></section>
+<section id="problems">
+<div class="flex flex-wrap justify-between items-center gap-4"><h2>Practice problems</h2><input type="search" placeholder="Search by topic or problem" aria-label="Search problems"/></div>
+<div class="grid md:grid-cols-2 gap-7 mt-7">{lessons.map(l=>
+<a class="card" href={'/lessons/'+l.slug+'/'} data-keywords={l.slug==='gpu'?'AWS Annapurna Labs interview':'sort'}><img width="1672" height="941" src={'/'+l.slug+'.png'} alt=""/>
+<div class="p-6"><small>{l.tag} &nbsp; / &nbsp; Python &nbsp; / &nbsp; {l.duration}</small><h3>{l.title} ↗</h3><p>{l.summary}</p></div></a>)}</div>
+<p hidden id="empty">No matches. Try “GPU” or “intervals”.</p></section>
+<section id="about"><h2>About AstraSpeed</h2><p>We use visual examples to explore coding, mathematics, AI and engineering. Each lesson starts with a question you can test for yourself.</p></section>
+</Base>
+<script>
+const el=(s:string)=>document.getElementById(s)!
+const slider=el('slider') as HTMLInputElement
+function update(){
+ const n=slider.valueAsNumber,x=30+40*n
+ el('second').setAttribute('d','M'+x+' 94H390')
+ el('result').setAttribute('d',n>5?'M70 157H230M'+x+' 157H390':'M'+Math.min(x,70)+' 157H390')
+ el('answer').textContent='[1, 5] + ['+n+', 9] → '+(n>5?'[1, 5], ['+n+', 9]':'['+Math.min(n,1)+', 9]')
+}
+update(); slider.oninput=update
+const search=document.querySelector<HTMLInputElement>('input[type=search]')!
+search.oninput=()=>{
+ let count=0
+ document.querySelectorAll<HTMLElement>('.card').forEach(c=>{c.hidden=!(c.textContent+' '+c.dataset.keywords).toLowerCase().includes(search.value.toLowerCase().trim());if(!c.hidden) count++})
+ el('empty').hidden=count>0
+}
+</script>

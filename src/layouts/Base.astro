@@ -1,0 +1,15 @@
+---
+import '../style.css'
+const {title='Complex problems. Simple explanations.',description='Practice Python algorithms with interactive timelines, short videos and worked examples.',image='logo'}=Astro.props
+---
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>{title} | AstraSpeed</title><meta name="description" content={description}/><meta property="og:image" content={new URL('/'+image+'.png',Astro.site).href}/><link rel="icon" href="/logo.png"/></head>
+<body>
+<header class="flex items-center justify-between">
+<a href="/" class="brand flex items-center"><img width="50" height="50" src="/logo.png" alt=""/>Astra<span>Speed</span></a>
+<nav class="flex gap-5 sm:gap-9"><a href="/#problems">Problems</a><a href="/#about">About</a><a href="https://github.com/astraspeed/astraspeed.github.io">GitHub ↗</a></nav>
+</header>
+<main><slot/></main>
+<footer class="flex flex-wrap justify-between gap-5"><strong>AstraSpeed</strong><div class="flex gap-6"><a href="https://youtube.com/@AstraSpeed">YouTube ↗</a><a href="https://x.com/astraspeed">X ↗</a><a href="https://github.com/astraspeed">GitHub ↗</a></div></footer>
+</body></html>
