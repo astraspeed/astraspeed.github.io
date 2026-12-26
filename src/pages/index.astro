@@ -20,8 +20,8 @@ import {lessons} from '../data'
 </div></section>
 <section id="problems">
 <div class="flex flex-wrap justify-between items-center gap-4"><h2>Practice problems</h2><input type="search" placeholder="Search by topic or problem" aria-label="Search problems"/></div>
-<div class="grid md:grid-cols-2 gap-7 mt-7">{lessons.map(l=>
-<a class="card" href={'/lessons/'+l.slug+'/'} data-keywords={l.slug==='gpu'?'AWS Annapurna Labs interview':'sort'}><img width="1672" height="941" src={'/'+l.slug+'.png'} alt=""/>
+<div class="grid md:grid-cols-2 lg:grid-cols-3 gap-7 mt-7">{lessons.map(l=>
+<a class="card" href={'/lessons/'+l.slug+'/'} data-keywords={l.keywords ?? (l.slug==='gpu'?'AWS Annapurna Labs interview':'sort')}><img width="1672" height="941" src={'/'+l.slug+'.png'} alt=""/>
 <div class="p-6"><small>{l.tag} &nbsp; / &nbsp; Python &nbsp; / &nbsp; {l.duration}</small><h3>{l.title} ↗</h3><p>{l.summary}</p></div></a>)}</div>
 <p hidden id="empty">No matches. Try “GPU” or “intervals”.</p></section>
 <section id="about"><h2>About AstraSpeed</h2><p>We use visual examples to explore coding, mathematics, AI and engineering. Each lesson starts with a question you can test for yourself.</p></section>

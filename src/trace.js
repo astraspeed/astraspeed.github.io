@@ -1,3 +1,4 @@
+if (document.getElementById('ranges')) {
 const el=id=>document.getElementById(id)
 const gpu=!!el('compute')
 function read(id){
@@ -82,3 +83,4 @@ el('run').onclick=run
 el('reset').onclick=()=>{for(const field of document.querySelectorAll('.lab input'))field.value=field.defaultValue;run()}
 for(const field of document.querySelectorAll('.lab input'))field.oninput=()=>{el('trace').textContent='Run the example to update the timeline.';el('step').textContent='';el('prev').disabled=el('next').disabled=true}
 run()
+}

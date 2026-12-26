@@ -1,4 +1,5 @@
 ---
+import CacheLab from '../../components/CacheLab.astro'
 import Base from '../../layouts/Base.astro'
 import {lessons} from '../../data'
 import {readFileSync} from 'node:fs'
@@ -14,6 +15,7 @@ const gpu=slug==='gpu'
 <h1>{title}</h1><p>{summary}</p>
 <iframe src={'https://www.youtube-nocookie.com/embed/'+video} title={title} allowfullscreen></iframe>
 <a class="inline-block mt-3" href={'https://youtu.be/'+video}>Watch on YouTube ↗</a>
+ {slug==='kv-cache' ? <CacheLab/> : <>
 <h2>Step through the example</h2>
 <section class="lab" data-kind={slug}>
 <label>{gpu?'Transfers (ms)':'Closed intervals'}<input id="ranges" value={gpu?'[[1,6],[4,9]]':'[[1,5],[3,7],[8,9]]'}/></label>
@@ -22,11 +24,15 @@ const gpu=slug==='gpu'
 <p id="hint">Use pairs of numbers. Enter [] for an empty list.</p>
 <div id="trace" aria-live="polite"></div>
 <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
-</section>
+</section></>}
 <Content/>
 <h2>Python solution</h2>
 <Code code={readFileSync('public/'+file+'.py','utf8')} lang="python" theme="github-dark"/>
 <a class="primary inline-block mt-5" href={'/'+file+'.py'} download>Download Python</a>
+ {slug==='kv-cache' && <div class="flex gap-5 mt-6 flex-wrap">
+<a href="/test_kv_cache.py" download>Download tests ↓</a>
+<a href="/kv-cache-notes.md" download>Download notes ↓</a>
+</div>}
 </article>
 </Base>
 <script src="../../trace.js"></script>

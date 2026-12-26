@@ -1,0 +1,121 @@
+<h2>Choose the next block to evict</h2>
+<p>Each slot holds one block. When the cache fills up, evict the idle block released longest ago. If every block has a user, leave the cache unchanged. Follow the example or edit the requests below.</p>
+<section class="lab" id="cache">
+  <div class="flex flex-wrap gap-3 mb-5">
+    <button id="three">Three slots</button>
+    <button id="one">One slot · retry</button>
+  </div>
+  <label>Capacity (1–6 slots)<input type="number" min="1" max="6" id="capacity" value="3"/></label>
+  <label>Requests<input id="ops" maxlength="240" value="+A -A +B +C -C +A -A +D" aria-describedby="syntax"/></label>
+  <p id="syntax">Use +A to acquire A and -A to release it. Enter up to 60 requests using letters A–Z.</p>
+  <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
+  <div id="trace" aria-live="polite"></div>
+  <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
+</section>
+<style>
+#trace{margin-top:22px}
+#trace :global(.slots){display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:10px;margin:14px 0}
+#trace :global(.slots div){border:2px dashed #506088;border-radius:12px;padding:12px 3px;text-align:center;font-size:14px}
+#trace :global(.slots .busy){border:2px solid #ae9aff;color:#d5caff}
+#trace :global(.slots .idle){border:2px solid #23e9ef;color:#23e9ef}
+#trace :global(b){display:block;font-size:26px;margin-bottom:6px}
+#trace :global(output){line-height:1.5}
+</style>
+<script>
+const get = (id:string) => document.getElementById(id)!
+const capacity = get('capacity') as HTMLInputElement
+const ops = get('ops') as HTMLInputElement
+const next = get('next') as HTMLButtonElement
+const prev = get('prev') as HTMLButtonElement
+const trace = get('trace')
+function simulate(size:number, requests:string[]){
+  const slots = Array<string>(size).fill('')
+  const users = new Map<string,number>()
+  const idle = new Set<string>()
+  return requests.map(op=>{
+    const key=op[1]
+    const count=users.get(key)
+    let message=''
+    if(op[0]==='-'){
+      if(count===undefined) message='KeyError. '+key+' is absent.'
+      else if(count===0) message='ValueError. '+key+' is already idle.'
+      else {
+        users.set(key,count-1)
+        if(count===1) idle.add(key)
+        message=count===1?key+' joins the back of the idle list.':key+' still has active users.'
+      }
+    }else if(count!==undefined){
+      idle.delete(key)
+      users.set(key,count+1)
+      message='Hit. '+key+' now has '+(count+1)+(count?' users.':' user.')
+    }else{
+      let slot=slots.indexOf('')
+      if(slot===-1){
+        const victim=idle.values().next().value
+        if(victim){
+          idle.delete(victim)
+          users.delete(victim)
+          slot=slots.indexOf(victim)
+          message='Evict '+victim+', the oldest idle block. '
+        }
+      }
+      if(slot===-1) message='MemoryError. All slots are busy. Nothing changes.'
+      else{
+        users.set(key,1)
+        slots[slot]=key
+        message+='Load '+key+'.'
+      }
+    }
+    return {action:(op[0]==='+'?'acquire':'release')+'('+key+')', message,
+      queue:[...idle].join(' → ')||'empty',slots:slots.map(k=>({key:k,n:users.get(k)}))}
+  })
+}
+let steps:ReturnType<typeof simulate>=[]
+let index=0
+function show(){
+  const s=steps[index]
+  trace.replaceChildren()
+  const title=document.createElement('output')
+  title.textContent=s.action+' · '+s.message
+  const grid=document.createElement('div')
+  grid.className='slots'
+  for(const {key,n} of s.slots){
+    const cell=document.createElement('div')
+    cell.className=!key?'':n?'busy':'idle'
+    const letter=document.createElement('b')
+    letter.textContent=key||'–'
+    cell.append(letter,!key?'Free':n?n+(n===1?' user':' users'):'Idle')
+    grid.append(cell)
+  }
+  trace.append(title,grid,'Idle list, oldest first · '+s.queue)
+  prev.disabled=index===0
+  next.disabled=index===steps.length-1
+  get('step').textContent=(index+1)+' / '+steps.length
+}
+function clear(message:string){
+  trace.textContent=message
+  get('step').textContent=''
+  prev.disabled=next.disabled=true
+}
+function run(){
+  const size=capacity.valueAsNumber
+  const requests=ops.value.trim().toUpperCase().split(/\s+/)
+  if(!Number.isInteger(size)||size<1||size>6) return clear('Choose a whole number from 1 to 6.')
+  if(requests.length>60||requests.some(op=>!/^[-+][A-Z]$/.test(op))) return clear('Use 1–60 requests separated by spaces, like +A -A +B.')
+  steps=simulate(size,requests)
+  index=0
+  show()
+}
+function preset(single:boolean){
+  capacity.value=single?'1':'3'
+  ops.value=single?'+A +A -A +B -A +B':ops.defaultValue
+  run()
+}
+get('three').onclick=get('reset').onclick=()=>preset(false)
+get('one').onclick=()=>preset(true)
+get('run').onclick=run
+prev.onclick=()=>{index--;show()}
+next.onclick=()=>{index++;show()}
+capacity.oninput=ops.oninput=()=>clear('Run the example to update the cache.')
+run()
+</script>
