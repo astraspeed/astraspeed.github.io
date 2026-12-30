@@ -46,7 +46,7 @@ One honest detail: 4092 is not a multiple of 8, so some rows don't start on a ch
 
 ## The result
 
-Simon measured kernel 2 on the same A6000: from **309 to 1,987 billion operations per second, 6.4 times faster**, from two changed lines. That is still only 8.5% of cuBLAS, because the second waste remains: every thread still loads its whole row and column from far-away memory. Part 3 gives each block a small, fast scratchpad on the chip, called shared memory.
+Simon measured kernel 2 on the same A6000: from **309 to 1,987 billion operations per second, 6.4 times faster**, from two changed lines. That is still only 8.5% of cuBLAS, because the second waste remains: every thread still loads its whole row and column from far-away memory. [Part 3](/lessons/matmul-shared/) gives each block a small, fast scratchpad on the chip, called shared memory.
 
 ## Run the tests
 

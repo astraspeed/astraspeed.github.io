@@ -1,5 +1,5 @@
 ---
-const {kind}=Astro.props as {kind:'naive'|'coalescing'}
+const {kind}=Astro.props as {kind:'naive'|'coalescing'|'shared'}
 ---
 {kind==='naive' ? <>
 <h2>Follow one thread</h2>
@@ -13,6 +13,19 @@ const {kind}=Astro.props as {kind:'naive'|'coalescing'}
   </div>
   <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
   <svg id="pic" role="img" aria-label="Matrix A on the left, B above, and the answer C"></svg>
+  <div id="trace" aria-live="polite"></div>
+  <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
+</section></> : kind==='shared' ? <>
+<h2>Fill the shelf, tile by tile</h2>
+<p>A smaller version of the kernel: 8 × 8 matrices, 4 × 4 tiles and blocks of 16 threads. Pick a cell of C. Its block loads one tile of A and one of B onto the shelf, waits, multiplies from the shelf, waits again, and slides on to the next pair.</p>
+<section class="lab" id="matmul" data-kind="shared">
+  <div class="flex flex-wrap gap-3 mb-5"><button id="first">Cell (0, 0)</button><button id="other">Cell (5, 2)</button></div>
+  <div class="grid grid-cols-2 gap-3">
+    <label>Row x (0–7)<input type="number" id="row" min="0" max="7" value="0"/></label>
+    <label>Column y (0–7)<input type="number" id="col" min="0" max="7" value="0"/></label>
+  </div>
+  <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
+  <svg id="pic" role="img" aria-label="Matrix A on the left, B above, the answer C, and the block's shelf"></svg>
   <div id="trace" aria-live="polite"></div>
   <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
 </section></> : <>
@@ -32,6 +45,7 @@ const {kind}=Astro.props as {kind:'naive'|'coalescing'}
 </section></>}
 <style>
 #pic{margin:18px 0 6px;max-height:430px}
+[data-kind=shared] #pic{max-height:none;max-width:560px;display:block;margin:18px auto 6px}
 .grids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,14px);margin:18px 0 4px}
 .grids figcaption{font:700 15px Space,sans-serif;color:#cad5ef;margin-bottom:4px}
 .legend{font-size:14px;margin:6px 0 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
@@ -120,6 +134,62 @@ if(lab.dataset.kind==='naive'){
   $('big').onclick=()=>preset(4,1,2)
   $('run').onclick=run
   for(const id of ['n','row','col']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to follow the new cell.')
+  run()
+}else if(lab.dataset.kind==='shared'){
+  const pic=$('pic'),N=8,T=4
+  const A=(i:number,j:number)=>(i*N+j)%9+1
+  const B=(i:number,j:number)=>(N*N+i*N+j)%9+1
+  type View={t:number,phase:'load'|'mul'|'none',total:number|null}
+  function draw(x:number,y:number,v:View){
+    const c=22,g=14,ax=4,cx=ax+N*c+g,by=4,cy=by+N*c+g,sy=cy+N*c+38,bx0=Math.floor(x/T)*T,by0=Math.floor(y/T)*T
+    pic.replaceChildren()
+    pic.setAttribute('viewBox','0 0 '+(cx+N*c+4)+' '+(sy+T*c+8))
+    const box=(px:number,py:number,text:string,fill:string,stroke:string,color='#f8faff')=>{
+      pic.append(el('rect',{x:px+1,y:py+1,width:c-2,height:c-2,rx:3,fill,stroke,'stroke-width':1.2}))
+      if(text) pic.append(el('text',{x:px+c/2,y:py+c/2+4.2,'text-anchor':'middle','font-size':11.5,fill:color,'font-family':'monospace'},text))
+    }
+    const tile=v.t*T
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+      const bandA=i>=bx0&&i<bx0+T,curA=bandA&&v.phase==='load'&&j>=tile&&j<tile+T
+      box(ax+j*c,cy+i*c,String(A(i,j)),curA?'#ffdc42':bandA?'#23e9ef1c':'#0b1430',curA?'#ffdc42':bandA?'#23e9ef88':'#2b3b63',curA?'#041229':'#cad5ef')
+      const bandB=j>=by0&&j<by0+T,curB=bandB&&v.phase==='load'&&i>=tile&&i<tile+T
+      box(cx+j*c,by+i*c,String(B(i,j)),curB?'#ffdc42':bandB?'#23e9ef1c':'#0b1430',curB?'#ffdc42':bandB?'#23e9ef88':'#2b3b63',curB?'#041229':'#cad5ef')
+      const inBlock=i>=bx0&&i<bx0+T&&j>=by0&&j<by0+T,mine=i===x&&j===y
+      box(cx+j*c,cy+i*c,mine&&v.total!==null?String(v.total):'',mine?'#ae9aff55':inBlock?'#ae9aff1c':'#0b1430',mine?'#ae9aff':inBlock?'#ae9aff88':'#2b3b63')
+    }
+    const text=(t:string,px:number,py:number,anchor='middle',color='#acbbdf')=>pic.append(el('text',{x:px,y:py,'font-size':13,fill:color,'text-anchor':anchor,'font-family':'sans-serif'},t))
+    text('A',ax+N*c/2,cy-4);text('B',cx-g/2,by+N*c/2+4);text('C',cx-g/2,cy+N*c/2+4)
+    text(v.t<0?'The shelf (shared memory): empty':'The shelf (shared memory): tile pair '+v.t,ax,sy-12,'start','#ffdc42')
+    const sx2=ax+T*c+30
+    text('As',ax+T*c+12,sy+T*c/2+4);text('Bs',sx2+T*c+14,sy+T*c/2+4)
+    for(let i=0;i<T;i++)for(let j=0;j<T;j++){
+      const full=v.t>=0,useA=v.phase==='mul'&&i===x-bx0,useB=v.phase==='mul'&&j===y-by0
+      box(ax+j*c,sy+i*c,full?String(A(bx0+i,tile+j)):'',useA?'#23e9ef':full?'#1d2b55':'#0b1430',useA?'#23e9ef':'#506088',useA?'#041229':'#f8faff')
+      box(sx2+j*c,sy+i*c,full?String(B(tile+i,by0+j)):'',useB?'#23e9ef':full?'#1d2b55':'#0b1430',useB?'#23e9ef':'#506088',useB?'#041229':'#f8faff')
+    }
+  }
+  function run(){
+    const x=num('row'),y=num('col')
+    const ok=(v:number)=>Number.isInteger(v)&&v>=0&&v<N
+    if(!ok(x)||!ok(y)) return clear('Row and column are whole numbers from 0 to 7.')
+    const bx0=Math.floor(x/T)*T,by0=Math.floor(y/T)*T
+    steps=[{title:'Block ('+bx0/T+', '+by0/T+') · 16 threads, one per cell',body:'This block computes rows '+bx0+'–'+(bx0+3)+' and columns '+by0+'–'+(by0+3)+' of C (purple). It needs those 4 rows of A and 4 columns of B (cyan), but its shelf holds only one 4 × 4 tile of each at a time.',draw:()=>draw(x,y,{t:-1,phase:'none',total:null})}]
+    let total=0
+    for(let t=0;t<N/T;t++){
+      const before=total,terms:string[]=[]
+      for(let k=0;k<T;k++){const a=A(x,t*T+k),b=B(t*T+k,y);total+=a*b;terms.push(a+'×'+b)}
+      const now=total
+      steps.push({title:'Tile pair '+t+' · 32 loads fill the shelf',body:'Each of the 16 threads loads one number of A and one number of B (gold) onto the shelf. Then __syncthreads(): nobody reads until the shelf is full.',draw:()=>draw(x,y,{t,phase:'load',total:before})})
+      steps.push({title:'Multiply from the shelf · total = '+before+' + '+terms.join(' + ')+' = '+now,body:'Thread ('+x+', '+y+') reads row '+(x-bx0)+' of As and column '+(y-by0)+' of Bs from the shelf, with no trips to global memory. Then __syncthreads() again, so no thread swaps in the next tile while others are still reading this one.',draw:()=>draw(x,y,{t,phase:'mul',total:now})})
+    }
+    steps.push({title:'Result · C['+x+']['+y+'] = '+total,result:true,body:'The block made 64 loads from global memory: 16 threads × 2 numbers × 2 tile pairs. Without the shelf, each thread loads its whole row and column, 16 × 16 = 256 loads. That is 4 times fewer, one for each thread that shares a number. With the real 32 × 32 tiles it is 32 times fewer.',draw:()=>draw(x,y,{t:N/T-1,phase:'none',total})})
+    index=0;show()
+  }
+  const preset=(x:number,y:number)=>{setv('row',x);setv('col',y);run()}
+  $('first').onclick=$('reset').onclick=()=>preset(0,0)
+  $('other').onclick=()=>preset(5,2)
+  $('run').onclick=run
+  for(const id of ['row','col']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to follow the new cell.')
   run()
 }else{
   let kernel=1
