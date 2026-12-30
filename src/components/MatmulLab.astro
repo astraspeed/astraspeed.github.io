@@ -1,0 +1,171 @@
+---
+const {kind}=Astro.props as {kind:'naive'|'coalescing'}
+---
+{kind==='naive' ? <>
+<h2>Follow one thread</h2>
+<p>Each answer cell has its own thread. Pick a cell, then step through the loop the thread runs: one number from its row of A, one from its column of B, multiply and add.</p>
+<section class="lab" id="matmul" data-kind="naive">
+  <div class="flex flex-wrap gap-3 mb-5"><button id="small">2 × 2 example</button><button id="big">4 × 4</button></div>
+  <div class="grid grid-cols-3 gap-3">
+    <label>Size N (1–6)<input type="number" id="n" min="1" max="6" value="2"/></label>
+    <label>Row x<input type="number" id="row" min="0" max="5" value="0"/></label>
+    <label>Column y<input type="number" id="col" min="0" max="5" value="0"/></label>
+  </div>
+  <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
+  <svg id="pic" role="img" aria-label="Matrix A on the left, B above, and the answer C"></svg>
+  <div id="trace" aria-live="polite"></div>
+  <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
+</section></> : <>
+<h2>Count the chunks a warp asks for</h2>
+<p>Here is one 32 × 32 block. Every row of A, B and C is split into 4 chunks of 8 numbers. Choose a kernel and a warp, then step through one loop step: what the warp loads from A and B, and what it finally writes to C.</p>
+<section class="lab" id="matmul" data-kind="coalescing">
+  <div class="flex flex-wrap gap-3 mb-5" role="group" aria-label="Kernel"><button id="k1" aria-pressed="true">Kernel 1</button><button id="k2" aria-pressed="false">Kernel 2</button></div>
+  <div class="grid grid-cols-2 gap-3">
+    <label>Warp (0–31)<input type="number" id="warp" min="0" max="31" value="0"/></label>
+    <label>Loop step k (0–31)<input type="number" id="k" min="0" max="31" value="0"/></label>
+  </div>
+  <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
+  <div class="grids"><figure><figcaption>A</figcaption><svg id="ga" role="img" aria-label="Matrix A"></svg></figure><figure><figcaption>B</figcaption><svg id="gb" role="img" aria-label="Matrix B"></svg></figure><figure><figcaption>C</figcaption><svg id="gc" role="img" aria-label="Answer C"></svg></figure></div>
+  <p class="legend"><i class="gold"></i> numbers the warp wants &nbsp; <i class="cyan"></i> chunks memory sends</p>
+  <div id="trace" aria-live="polite"></div>
+  <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
+</section></>}
+<style>
+#pic{margin:18px 0 6px;max-height:430px}
+.grids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,14px);margin:18px 0 4px}
+.grids figcaption{font:700 15px Space,sans-serif;color:#cad5ef;margin-bottom:4px}
+.legend{font-size:14px;margin:6px 0 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.legend .gold{background:#ffdc42}.legend .cyan{background:#23e9ef66;border:1px solid #23e9ef}
+button[aria-pressed=false]{background:#1b2a55;color:#cad5ef}
+#trace{margin-top:16px;line-height:1.55}
+</style>
+<script>
+const $=(id:string)=>document.getElementById(id)!
+const lab=$('matmul'),trace=$('trace'),prev=$('prev') as HTMLButtonElement,next=$('next') as HTMLButtonElement
+const NS='http://www.w3.org/2000/svg'
+function el(tag:string,attrs:Record<string,string|number>,text?:string){
+  const e=document.createElementNS(NS,tag)
+  for(const k in attrs) e.setAttribute(k,String(attrs[k]))
+  if(text!==undefined) e.textContent=text
+  return e
+}
+const num=(id:string)=>($(id) as HTMLInputElement).valueAsNumber
+const setv=(id:string,v:number)=>{($(id) as HTMLInputElement).value=String(v)}
+type Step={title:string,body:string,result?:boolean,draw:()=>void}
+let steps:Step[]=[],index=0
+function show(){
+  const s=steps[index]
+  s.draw()
+  trace.replaceChildren()
+  const out=document.createElement('output')
+  out.textContent=s.title
+  const p=document.createElement('p')
+  p.textContent=s.body
+  trace.append(out,p)
+  prev.disabled=index===0
+  next.disabled=index===steps.length-1
+  $('step').textContent=(index+1)+' / '+steps.length
+}
+function clear(message:string){
+  steps=[];trace.textContent=message;$('step').textContent='';prev.disabled=next.disabled=true
+}
+prev.onclick=()=>{index--;show()}
+next.onclick=()=>{index++;show()}
+
+if(lab.dataset.kind==='naive'){
+  const pic=$('pic')
+  // Small numbers 1–9. For N = 2 this is the video's example: A = 1 2 / 3 4, B = 5 6 / 7 8.
+  const A=(n:number,i:number,j:number)=>(i*n+j)%9+1
+  const B=(n:number,i:number,j:number)=>(n*n+i*n+j)%9+1
+  function draw(n:number,x:number,y:number,k:number,sum:number|null){
+    const c=Math.min(46,300/(2*n+1)),gap=c*0.6,ox=4,oy=4,ax=ox,cx=ox+n*c+gap,by=oy,cy=oy+n*c+gap
+    pic.replaceChildren()
+    pic.setAttribute('viewBox','0 0 '+(cx+n*c+4)+' '+(cy+n*c+4))
+    const font=Math.max(11,c*0.42)
+    const cell=(px:number,py:number,text:string,fill:string,stroke:string,color='#f8faff')=>{
+      pic.append(el('rect',{x:px+1,y:py+1,width:c-2,height:c-2,rx:4,fill,stroke,'stroke-width':1.5}))
+      pic.append(el('text',{x:px+c/2,y:py+c/2+font*0.36,'text-anchor':'middle','font-size':font,fill:color,'font-family':'monospace'},text))
+    }
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+      const rowA=i===x,curA=rowA&&j===k
+      cell(ax+j*c,cy+i*c,String(A(n,i,j)),curA?'#ffdc42':rowA?'#23e9ef22':'#0b1430',curA?'#ffdc42':rowA?'#23e9ef':'#33456f',curA?'#041229':'#f8faff')
+      const colB=j===y,curB=colB&&i===k
+      cell(cx+j*c,by+i*c,String(B(n,i,j)),curB?'#ffdc42':colB?'#23e9ef22':'#0b1430',curB?'#ffdc42':colB?'#23e9ef':'#33456f',curB?'#041229':'#f8faff')
+      const mine=i===x&&j===y
+      cell(cx+j*c,cy+i*c,mine&&sum!==null?String(sum):mine?'?':'',mine?'#ae9aff33':'#0b1430',mine?'#ae9aff':'#33456f')
+    }
+    const label=(t:string,px:number,py:number)=>pic.append(el('text',{x:px,y:py,'font-size':14,fill:'#acbbdf','text-anchor':'middle','font-family':'sans-serif'},t))
+    label('A',ax+n*c/2,cy-gap/3); label('B',cx-gap/2,by+n*c/2); label('C',cx-gap/2,cy+n*c/2)
+  }
+  function run(){
+    const n=num('n'),x=num('row'),y=num('col')
+    const ok=(v:number,hi:number)=>Number.isInteger(v)&&v>=0&&v<hi
+    if(!ok(n,7)||n<1) return clear('Choose a whole number from 1 to 6 for N.')
+    if(!ok(x,n)||!ok(y,n)) return clear('Row and column go from 0 to '+(n-1)+' when N is '+n+'.')
+    steps=[{title:'Thread ('+x+', '+y+') starts · sum = 0',body:'This thread owns row '+x+', column '+y+' of C. It will walk along row '+x+' of A (cyan, left) and down column '+y+' of B (cyan, top).',draw:()=>draw(n,x,y,-1,null)}]
+    let sum=0
+    for(let k=0;k<n;k++){
+      const a=A(n,x,k),b=B(n,k,y),before=sum
+      sum+=a*b
+      const s=sum
+      steps.push({title:'k = '+k+' · sum = '+before+' + '+a+' × '+b+' = '+s,
+        body:'Load A['+x+']['+k+'] = '+a+' and B['+k+']['+y+'] = '+b+' from memory. Loads so far: '+2*(k+1)+'.',draw:()=>draw(n,x,y,k,s)})
+    }
+    steps.push({title:'Result · C['+x+']['+y+'] = '+sum,result:true,
+      body:'This thread made '+2*n+' loads for one answer. All '+n*n+' threads together make 2N³ = '+2*n**3+' loads, while the matrices hold only '+3*n*n+' numbers. At N = 4092 that is about 548 GB of loads for 201 MB of data.',draw:()=>draw(n,x,y,-1,sum)})
+    index=0;show()
+  }
+  const preset=(n:number,x:number,y:number)=>{setv('n',n);setv('row',x);setv('col',y);run()}
+  $('small').onclick=$('reset').onclick=()=>preset(2,0,0)
+  $('big').onclick=()=>preset(4,1,2)
+  $('run').onclick=run
+  for(const id of ['n','row','col']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to follow the new cell.')
+  run()
+}else{
+  let kernel=1
+  const cellOf=(t:number):[number,number]=>kernel===1?[t%32,Math.floor(t/32)]:[Math.floor(t/32),t%32]
+  type Hit={want:Set<number>,chunks:Set<number>}
+  const grids:Record<string,Element>={A:$('ga'),B:$('gb'),C:$('gc')}
+  function drawGrid(name:string,hit:Hit|null,owned:Set<number>|null){
+    const g=grids[name],s=10
+    g.replaceChildren()
+    g.setAttribute('viewBox','0 0 322 322')
+    g.append(el('rect',{x:1,y:1,width:320,height:320,fill:'#0b1430',stroke:'#33456f'}))
+    if(hit) for(const ch of hit.chunks){const r=Math.floor(ch/4),q=ch%4; g.append(el('rect',{x:1+q*80,y:1+r*s,width:80,height:s,fill:'#23e9ef55',stroke:'#23e9ef','stroke-width':1}))}
+    for(let q=1;q<4;q++) g.append(el('path',{d:'M'+(1+q*80)+' 1V321',stroke:'#506088','stroke-width':1.2}))
+    const dots=hit?hit.want:owned
+    if(dots) for(const i of dots){const r=Math.floor(i/32),c=i%32; g.append(el('rect',{x:2+c*s,y:2+r*s,width:s-2,height:s-2,rx:1.5,fill:hit?'#ffdc42':'#ae9aff'}))}
+  }
+  function access(f:(x:number,y:number)=>number):Hit{
+    const want=new Set<number>(),chunks=new Set<number>()
+    for(let lane=0;lane<32;lane++){const [x,y]=cellOf(num('warp')*32+lane);const i=f(x,y);want.add(i);chunks.add(Math.floor(i/8))}
+    return {want,chunks}
+  }
+  const plural=(n:number,w:string)=>n+' '+w+(n===1?'':'s')
+  function run(){
+    const w=num('warp'),k=num('k')
+    const ok=(v:number)=>Number.isInteger(v)&&v>=0&&v<32
+    if(!ok(w)||!ok(k)) return clear('Warp and loop step are whole numbers from 0 to 31.')
+    const owned=new Set<number>(),cells:number[][]=[]
+    for(let lane=0;lane<32;lane++){const [x,y]=cellOf(w*32+lane);owned.add(x*32+y);cells.push([x,y])}
+    const a=access(x=>x*32+k),b=access((x,y)=>k*32+y),c=access((x,y)=>x*32+y)
+    const first=cells[0],second=cells[1],shape=kernel===1?'a column: 32 rows, column '+first[1]:'a row: row '+first[0]+', 32 neighbouring columns'
+    const none=()=>{drawGrid('A',null,null);drawGrid('B',null,null)}
+    steps=[
+      {title:'Kernel '+kernel+' · warp '+w+' owns '+shape,body:'Thread '+w*32+' gets row '+first[0]+', column '+first[1]+'. Thread '+(w*32+1)+' gets row '+second[0]+', column '+second[1]+'. The 32 threads of a warp run each instruction together, so their memory requests go out together.',draw:()=>{none();drawGrid('C',null,owned)}},
+      {title:'Load from A · '+plural(a.chunks.size,'chunk'),body:a.want.size===1?'All 32 threads want the same number, A['+first[0]+']['+k+']. One chunk serves everyone.':'Each thread wants column '+k+' of its own row. The rows are a whole row apart in memory, so every number needs its own chunk, and 7 of its 8 numbers are wasted.',draw:()=>{drawGrid('A',a,null);drawGrid('B',null,null);drawGrid('C',null,owned)}},
+      {title:'Load from B · '+plural(b.chunks.size,'chunk'),body:b.want.size===1?'All 32 threads want the same number, B['+k+']['+first[1]+']. One chunk serves everyone.':'The threads want 32 neighbouring numbers of row '+k+': 128 bytes, exactly 4 chunks. Nothing is wasted.',draw:()=>{drawGrid('A',a,null);drawGrid('B',b,null);drawGrid('C',null,owned)}},
+      {title:'Write to C · '+plural(c.chunks.size,'chunk'),body:'After the last loop step, each thread writes its one answer. '+(c.chunks.size===4?'32 neighbouring cells go out in 4 chunks.':'32 different rows need 32 chunks.'),draw:()=>{none();drawGrid('C',c,null)}},
+      {title:'Result · kernel '+kernel+': '+(a.chunks.size+b.chunks.size)+' chunks per loop step',result:true,body:'Kernel 1 needs 33 chunks for each loop step and kernel 2 needs 5, and the final write drops from 32 chunks to 4. Try another warp or loop step: the counts stay the same. Switch kernels to compare.',draw:()=>{drawGrid('A',a,null);drawGrid('B',b,null);drawGrid('C',c,null)}},
+    ]
+    index=0;show()
+  }
+  const pick=(n:number)=>{kernel=n;$('k1').setAttribute('aria-pressed',String(n===1));$('k2').setAttribute('aria-pressed',String(n===2));run()}
+  $('k1').onclick=()=>pick(1)
+  $('k2').onclick=()=>pick(2)
+  $('reset').onclick=()=>{setv('warp',0);setv('k',0);pick(1)}
+  $('run').onclick=run
+  for(const id of ['warp','k']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to update the warp.')
+  run()
+}
+</script>

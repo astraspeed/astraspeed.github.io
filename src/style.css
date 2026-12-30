@@ -23,7 +23,7 @@ input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer;display:blo
 output{display:block;color:var(--gold);font:bold clamp(14px,2vw,19px) monospace}
 input:not([type=range]){border:1px solid #435783;background:#060c23;border-radius:9px;padding:10px 14px;max-width:100%}
 .card img{width:100%}.card:hover{border-color:var(--cyan)}
-#problems,#about{padding-top:38px;border-top:1px solid var(--line)}#about{margin-top:64px}#about p{margin-top:20px}
+#matmul,#problems,#about{padding-top:38px;border-top:1px solid var(--line)}#problems{margin-top:64px}#about{margin-top:64px}#about p{margin-top:20px}
 article{max-width:870px;margin:48px auto}
 article h2{margin:48px 0 18px;font-size:30px}
 article p,li{max-width:none;margin:12px 0;font-size:17px}strong{color:white}
@@ -39,3 +39,6 @@ article table{width:100%;font-size:clamp(13px,2vw,16px);margin:20px 0;text-align
 article th,article td{border-bottom:1px solid var(--line);padding:10px 6px}
 article th{color:var(--cyan)}
 article ul{list-style:disc;padding-left:22px}
+article .series{margin-top:48px;padding-top:8px;border-top:1px solid var(--line)}
+article p a,article li a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+#matmul p a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
