@@ -1,5 +1,5 @@
 ---
-const {kind}=Astro.props as {kind:'naive'|'coalescing'|'shared'}
+const {kind}=Astro.props as {kind:'naive'|'coalescing'|'shared'|'blocktiling1d'}
 ---
 {kind==='naive' ? <>
 <h2>Follow one thread</h2>
@@ -13,6 +13,19 @@ const {kind}=Astro.props as {kind:'naive'|'coalescing'|'shared'}
   </div>
   <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
   <svg id="pic" role="img" aria-label="Matrix A on the left, B above, and the answer C"></svg>
+  <div id="trace" aria-live="polite"></div>
+  <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
+</section></> : kind==='blocktiling1d' ? <>
+<h2>Pick it up once, use it 4 times</h2>
+<p>A smaller version of kernel 4: 8 × 8 matrices, one block of 16 threads, a tall 8 × 2 tile of A, a wide 2 × 8 tile of B, and 4 answers per thread instead of 8. Pick a cell of C to follow the thread that owns it. At every step it picks up one number of B into a register and uses it for all 4 of its answers.</p>
+<section class="lab" id="matmul" data-kind="blocktiling1d">
+  <div class="flex flex-wrap gap-3 mb-5"><button id="first">Cell (0, 0)</button><button id="other">Cell (5, 2)</button></div>
+  <div class="grid grid-cols-2 gap-3">
+    <label>Row x (0–7)<input type="number" id="row" min="0" max="7" value="0"/></label>
+    <label>Column y (0–7)<input type="number" id="col" min="0" max="7" value="0"/></label>
+  </div>
+  <div class="flex flex-wrap gap-3"><button id="run">Run example</button><button id="reset">Reset</button></div>
+  <svg id="pic" role="img" aria-label="Matrix A on the left, B above, the answer C, and below them the shelf, the register and the thread's 4 running totals"></svg>
   <div id="trace" aria-live="polite"></div>
   <div class="flex gap-3 mt-5 items-center"><button id="prev">← Back</button><button id="next">Next →</button><small id="step"></small></div>
 </section></> : kind==='shared' ? <>
@@ -45,7 +58,7 @@ const {kind}=Astro.props as {kind:'naive'|'coalescing'|'shared'}
 </section></>}
 <style>
 #pic{margin:18px 0 6px;max-height:430px}
-[data-kind=shared] #pic{max-height:none;max-width:560px;display:block;margin:18px auto 6px}
+[data-kind=shared] #pic,[data-kind=blocktiling1d] #pic{max-height:none;max-width:560px;display:block;margin:18px auto 6px}
 .grids{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,2vw,14px);margin:18px 0 4px}
 .grids figcaption{font:700 15px Space,sans-serif;color:#cad5ef;margin-bottom:4px}
 .legend{font-size:14px;margin:6px 0 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
@@ -134,6 +147,74 @@ if(lab.dataset.kind==='naive'){
   $('big').onclick=()=>preset(4,1,2)
   $('run').onclick=run
   for(const id of ['n','row','col']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to follow the new cell.')
+  run()
+}else if(lab.dataset.kind==='blocktiling1d'){
+  const pic=$('pic'),N=8,BK=2,TM=4
+  const A=(i:number,j:number)=>(i*N+j)%9+1
+  const B=(i:number,j:number)=>(N*N+i*N+j)%9+1
+  type View={t:number,k:number,load:boolean,sums:number[]|null,done:boolean}
+  function draw(x:number,y:number,v:View){
+    const c=22,g=14,ax=4,cx=ax+N*c+g,by=4,cy=by+N*c+g,sy=cy+N*c+40,r0=Math.floor(x/TM)*TM,tile=v.t*BK
+    pic.replaceChildren()
+    pic.setAttribute('viewBox','0 0 '+(cx+N*c+4)+' '+(sy+N*c+8))
+    const box=(px:number,py:number,text:string,fill:string,stroke:string,color='#f8faff',w=c)=>{
+      pic.append(el('rect',{x:px+1,y:py+1,width:w-2,height:c-2,rx:3,fill,stroke,'stroke-width':1.2}))
+      if(text) pic.append(el('text',{x:px+w/2,y:py+c/2+4.2,'text-anchor':'middle','font-size':11.5,fill:color,'font-family':'monospace'},text))
+    }
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+      const rowsA=i>=r0&&i<r0+TM,curA=v.load&&j>=tile&&j<tile+BK
+      box(ax+j*c,cy+i*c,String(A(i,j)),curA?'#ffdc42':rowsA?'#23e9ef1c':'#0b1430',curA?'#ffdc42':rowsA?'#23e9ef88':'#2b3b63',curA?'#041229':'#cad5ef')
+      const colB=j===y,curB=v.load&&i>=tile&&i<tile+BK
+      box(cx+j*c,by+i*c,String(B(i,j)),curB?'#ffdc42':colB?'#23e9ef1c':'#0b1430',curB?'#ffdc42':colB?'#23e9ef88':'#2b3b63',curB?'#041229':'#cad5ef')
+      const mine=j===y&&i>=r0&&i<r0+TM
+      box(cx+j*c,cy+i*c,mine&&v.done&&v.sums?String(v.sums[i-r0]):'',mine?(i===x?'#ae9aff66':'#ae9aff33'):'#0b1430',mine?'#ae9aff':'#2b3b63')
+    }
+    const text=(t:string,px:number,py:number,anchor='middle',color='#acbbdf')=>pic.append(el('text',{x:px,y:py,'font-size':13,fill:color,'text-anchor':anchor,'font-family':'sans-serif'},t))
+    text('A',ax+N*c/2,cy-4);text('B',cx-g/2,by+N*c/2+4);text('C',cx-g/2,cy+N*c/2+4)
+    text(v.t<0?'The shelf: empty':'The shelf: tile pair '+v.t,ax,sy-24,'start','#ffdc42')
+    const full=v.t>=0,bx=ax+BK*c+34
+    text('As',ax+BK*c/2,sy-5);text('Bs',bx-14,sy+c+4)
+    for(let i=0;i<N;i++)for(let j=0;j<BK;j++){
+      const use=!v.load&&v.k===j&&i>=r0&&i<r0+TM
+      box(ax+j*c,sy+i*c,full?String(A(i,tile+j)):'',use?'#23e9ef':full?'#1d2b55':'#0b1430',use?'#23e9ef':'#506088',use?'#041229':'#f8faff')
+    }
+    for(let i=0;i<BK;i++)for(let j=0;j<N;j++){
+      const use=!v.load&&v.k===i&&j===y
+      box(bx+j*c,sy+i*c,full?String(B(tile+i,j)):'',use?'#ffdc42':full?'#1d2b55':'#0b1430',use?'#ffdc42':'#506088',use?'#041229':'#f8faff')
+    }
+    const ry=sy+BK*c+36,held=!v.load&&v.k>=0
+    text('register b',bx,ry-8,'start','#ffdc42')
+    box(bx,ry,held?String(B(tile+v.k,y)):'',held?'#ffdc42':'#0b1430',held?'#ffdc42':'#506088','#041229',44)
+    const sx=bx+N*c-56
+    text('running totals',sx+52,ry-8,'end','#ae9aff')
+    for(let i=0;i<TM;i++) box(sx,ry+i*c,v.sums?String(v.sums[i]):'0',held?'#ae9aff33':'#0b1430','#ae9aff','#f8faff',52)
+  }
+  function run(){
+    const x=num('row'),y=num('col')
+    const ok=(v:number)=>Number.isInteger(v)&&v>=0&&v<N
+    if(!ok(x)||!ok(y)) return clear('Row and column are whole numbers from 0 to 7.')
+    const r0=Math.floor(x/TM)*TM,tid=(r0/TM)*N+y
+    steps=[{title:'Thread '+tid+' · rows '+r0+'–'+(r0+TM-1)+' of column '+y,body:'Cell ('+x+', '+y+') belongs to thread '+tid+', which computes 4 answers stacked in column '+y+' of C (purple). They all need the same column of B, and each needs its own row of A (cyan). The running totals start at 0, in registers.',draw:()=>draw(x,y,{t:-1,k:-1,load:false,sums:null,done:false})}]
+    const sums=[0,0,0,0]
+    for(let t=0;t<N/BK;t++){
+      const before=sums.slice()
+      steps.push({title:'Tile pair '+t+' · 32 loads fill the shelf',body:'Each of the 16 threads loads one number of A and one number of B (gold): a tall 8 × 2 tile and a wide 2 × 8 tile. Then __syncthreads(): nobody reads until the shelf is full.',draw:()=>draw(x,y,{t,k:-1,load:true,sums:before,done:false})})
+      for(let k=0;k<BK;k++){
+        const b=B(t*BK+k,y),terms:string[]=[]
+        for(let i=0;i<TM;i++){const a=A(r0+i,t*BK+k);sums[i]+=a*b;terms.push(a+'×'+b)}
+        const now=sums.slice()
+        steps.push({title:'Step k = '+k+' · pick up b = '+b+', use it 4 times',body:'1 shelf read for b = Bs['+k+']['+y+'], then 4 multiply-adds, each reading one number of A: '+terms.join(', ')+'. Running totals: '+now.join(', ')+'. That is 5 shelf reads for 4 multiply-adds.'+(k===BK-1?' Then __syncthreads() again before the next tiles.':''),draw:()=>draw(x,y,{t,k,load:false,sums:now,done:false})})
+      }
+    }
+    const fin=sums.slice()
+    steps.push({title:'Result · column '+y+', rows '+r0+'–'+(r0+TM-1)+' = '+fin.join(', '),result:true,body:'C['+x+']['+y+'] = '+fin[x-r0]+'. The thread made 8 global loads (2 per tile pair) for 4 answers, and 40 shelf reads for 32 multiply-adds: 1.25 each, where kernel 3 needs 2. The real kernel 4 gives each thread 8 answers: 9 reads for 8 multiply-adds, 1.125 each.',draw:()=>draw(x,y,{t:N/BK-1,k:-1,load:false,sums:fin,done:true})})
+    index=0;show()
+  }
+  const preset=(x:number,y:number)=>{setv('row',x);setv('col',y);run()}
+  $('first').onclick=$('reset').onclick=()=>preset(0,0)
+  $('other').onclick=()=>preset(5,2)
+  $('run').onclick=run
+  for(const id of ['row','col']) ($(id) as HTMLInputElement).oninput=()=>clear('Press Run example to follow the new cell.')
   run()
 }else if(lab.dataset.kind==='shared'){
   const pic=$('pic'),N=8,T=4

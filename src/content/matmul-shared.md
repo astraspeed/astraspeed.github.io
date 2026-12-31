@@ -44,7 +44,7 @@ Over one tile pair, 32 steps of the loop, a block of kernel 2 makes 1,024 thread
 
 ## The result, and why only 1.5×
 
-Simon measured kernel 3 on the same A6000: from **1,987 to 2,980 billion operations per second, 1.5 times faster**, now 12.8% of cuBLAS. Why not 32 times faster? Kernel 2 already had good L1 cache hit rates, so coalescing and the GPU's automatic cache were absorbing many of those repeated loads. And there is a new bottleneck: for every multiply-add, a thread makes two reads from shared memory, so most of its instructions are loads, not math. Part 4 lets each thread compute 8 answers and reuse what it reads.
+Simon measured kernel 3 on the same A6000: from **1,987 to 2,980 billion operations per second, 1.5 times faster**, now 12.8% of cuBLAS. Why not 32 times faster? Kernel 2 already had good L1 cache hit rates, so coalescing and the GPU's automatic cache were absorbing many of those repeated loads. And there is a new bottleneck: for every multiply-add, a thread makes two reads from shared memory, so most of its instructions are loads, not math. [Part 4](/lessons/matmul-blocktiling1d/) lets each thread compute 8 answers and reuse what it reads.
 
 ## Run the tests
 
