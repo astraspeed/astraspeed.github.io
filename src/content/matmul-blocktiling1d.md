@@ -50,7 +50,7 @@ Doing more math for each number moved is called raising the **arithmetic intensi
 
 ## The result
 
-Simon measured kernel 4 on his A6000: from **2,980 to 8,475 billion operations per second, 2.8 times faster**, now 36.5% of cuBLAS. The profiler shows fewer stalls waiting on memory, but the kernel is still memory-bound: 9 reads for 8 multiply-adds is still more than one read each. Part 5 gives each thread an 8 × 8 square of answers: 16 reads for 64 multiply-adds, a quarter of a read each.
+Simon measured kernel 4 on his A6000: from **2,980 to 8,475 billion operations per second, 2.8 times faster**, now 36.5% of cuBLAS. The profiler shows fewer stalls waiting on memory, but the kernel is still memory-bound: 9 reads for 8 multiply-adds is still more than one read each. [Part 5](/lessons/matmul-blocktiling2d/) gives each thread an 8 × 8 square of answers: 16 reads for 64 multiply-adds, a quarter of a read each.
 
 ## Run the tests
 
